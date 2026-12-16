@@ -1,0 +1,79 @@
+name: LIVE provider
+on:
+  workflow_call:
+    secrets:
+      signing_key:
+        required: false
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-22.04
+            target: linux-x86_64
+          - os: windows-latest
+            target: windows-x86_64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - if: github.ref_type != 'tag'
+        run: cargo test --locked
+      - if: github.ref_type == 'tag'
+        shell: bash
+        run: |
+          set -euo pipefail
+          bin=$(node -p "require('./provider.json').executable")
+          cargo build --locked --release --bin "$bin"
+          mkdir out
+          if [[ "$RUNNER_OS" == Windows ]]; then bin="$bin.exe"; fi
+          cp "target/release/$bin" "out/${{ matrix.target }}-$bin"
+      - if: github.ref_type == 'tag'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ${{ matrix.target }}
+          path: out/
+          if-no-files-found: error
+          retention-days: 2
+  publish:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Sign exact manifests including target and executable digest
+        env:
+          PRIVATE_KEY: ${{ secrets.signing_key }}
+        run: |
+          node --input-type=module <<'JS'
+          import { createHash, createPrivateKey, sign } from 'node:crypto';
+          import { readFileSync, writeFileSync } from 'node:fs';
+          const manifest = JSON.parse(readFileSync('provider.json'));
+          if (process.env.GITHUB_REF_NAME !== 'v' + manifest.version ||
+              !/^[a-z0-9-]+$/.test(manifest.executable)) throw Error('Invalid provider release');
+          const key = createPrivateKey({ key: Buffer.from(process.env.PRIVATE_KEY, 'base64'), format: 'der', type: 'pkcs8' });
+          for (const target of ['linux-x86_64', 'windows-x86_64']) {
+            const base = 'dist/' + target + '-';
+            const bin = base + manifest.executable + (target.startsWith('windows') ? '.exe' : '');
+            const sha256 = createHash('sha256').update(readFileSync(bin)).digest('hex');
+            const data = Buffer.from(JSON.stringify({...manifest, target, sha256}, null, 2) + '\n');
+            writeFileSync(base + 'provider.json', data);
+            writeFileSync(base + 'provider.sig', sign(null, data, key));
+          }
+          JS
+      - name: Publish complete release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes dist/*
