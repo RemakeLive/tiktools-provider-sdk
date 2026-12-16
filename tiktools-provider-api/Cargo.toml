@@ -1,0 +1,27 @@
+[package]
+name = "tiktools-provider-api"
+version = "4.7.0"
+edition = "2021"
+license = "MIT"
+rust-version = "1.100"
+
+[dependencies.serde]
+version = "1.0.229"
+features = ["derive"]
+
+[dependencies.serde_json]
+version = "1.0.154"
+features = ["float_roundtrip"]
+
+[dependencies.url]
+version = "2.5.9"
+
+[dependencies.thiserror]
+version = "2.0.21"
+
+[dependencies.tokio]
+version = "1.54.1"
+features = ["rt-multi-thread", "sync", "macros", "time", "net", "io-util", "io-std", "fs"]
+
+[dependencies.tiktools-live]
+path = "../tiktools-live"

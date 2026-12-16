@@ -1,0 +1,21 @@
+[package]
+name = "tiktools-live"
+version = "4.7.0"
+edition = "2021"
+license = "MIT"
+rust-version = "1.100"
+description = "Provider-neutral live platform ingestion contracts"
+
+[dependencies.serde]
+version = "1.0.229"
+features = ["derive"]
+
+[dependencies.serde_json]
+version = "1.0.154"
+features = ["float_roundtrip"]
+
+[dependencies.schemars]
+version = "1.2.3"
+
+[dependencies.sha2]
+version = "0.11.1"
