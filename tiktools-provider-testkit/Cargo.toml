@@ -1,0 +1,19 @@
+[package]
+name = "tiktools-provider-testkit"
+version = "4.7.0"
+edition = "2021"
+license = "MIT"
+rust-version = "1.100"
+publish = false
+description = "Process protocol test helpers for TikTools LIVE providers"
+
+[dependencies]
+tiktools-provider-api = { path = "../tiktools-provider-api" }
+tokio = { version = "1.54.1", features = ["io-util", "macros", "process", "rt", "time"] }
+
+tiktools-provider-sdk = { path = "../tiktools-provider-sdk" }
+
+[[bin]]
+name = "provider-probe-fixture"
+path = "tests/fixture/main.rs"
+test = false
