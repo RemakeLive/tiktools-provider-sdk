@@ -185,56 +185,46 @@ fn one() -> u64 {
     1
 }
 
-impl LivePayload {
-    pub fn event_type(&self) -> &'static str {
-        match self {
-            Self::Chat { .. } => "live.chat",
-            Self::Follow => "live.follow",
-            Self::Subscription { .. } => "live.subscription",
-            Self::Gift { .. } => "live.gift",
-            Self::Like { .. } => "live.like",
-            Self::Share { .. } => "live.share",
-            Self::Join => "live.join",
-            Self::RoomStats { .. } => "live.room_stats",
-            Self::Connected => "live.connected",
-            Self::Disconnected => "live.disconnected",
+// Generate the lookup table and exhaustive payload match together. Adding a
+// payload without its active topic must fail compilation.
+macro_rules! live_topics {
+    ($($variant:pat => ($native:literal, $active:literal)),+ $(,)?) => {
+        const V1_TOPICS: &[(&str, &str)] = &[$(($native, $active)),+];
+
+        impl LivePayload {
+            pub fn event_type(&self) -> &'static str {
+                match self {
+                    $($variant => $active),+
+                }
+            }
         }
-    }
+    };
+}
+
+// Question events have no v1 payload and remain native.
+live_topics! {
+    LivePayload::Chat { .. } => ("tiktok.chat", "live.chat"),
+    LivePayload::Follow => ("tiktok.follow", "live.follow"),
+    LivePayload::Subscription { .. } => ("tiktok.subscribe", "live.subscription"),
+    LivePayload::Gift { .. } => ("tiktok.gift", "live.gift"),
+    LivePayload::Like { .. } => ("tiktok.like", "live.like"),
+    LivePayload::Share { .. } => ("tiktok.share", "live.share"),
+    LivePayload::Join => ("tiktok.join", "live.join"),
+    LivePayload::RoomStats { .. } => ("tiktok.room_stats", "live.room_stats"),
+    LivePayload::Connected => ("tiktok.connected", "live.connected"),
+    LivePayload::Disconnected => ("tiktok.disconnected", "live.disconnected"),
 }
 
 pub fn is_live_trigger(topic: &str) -> bool {
-    matches!(
-        topic,
-        "live.chat"
-            | "live.follow"
-            | "live.subscription"
-            | "live.gift"
-            | "live.like"
-            | "live.share"
-            | "live.join"
-            | "live.room_stats"
-            | "live.connected"
-            | "live.disconnected"
-    )
+    V1_TOPICS.iter().any(|&(_, active)| active == topic)
 }
 
-/// One-way legacy projection: generic rules can consume native TikTok events,
-/// while TikTok-specific rules never consume other platforms.
+/// Project a native name only when a corresponding v1 payload exists.
+/// This does not establish origin or grant native permissions.
 pub fn canonical_trigger(topic: &str) -> Option<&'static str> {
-    match topic {
-        "tiktok.chat" => Some("live.chat"),
-        "tiktok.follow" => Some("live.follow"),
-        "tiktok.gift" => Some("live.gift"),
-        "tiktok.like" => Some("live.like"),
-        "tiktok.share" => Some("live.share"),
-        "tiktok.join" => Some("live.join"),
-        "tiktok.room_stats" => Some("live.room_stats"),
-        "tiktok.subscribe" => Some("live.subscribe"),
-        "tiktok.question" => Some("live.question"),
-        "tiktok.connected" => Some("live.connected"),
-        "tiktok.disconnected" => Some("live.disconnected"),
-        _ => None,
-    }
+    V1_TOPICS
+        .iter()
+        .find_map(|&(native, active)| (native == topic).then_some(active))
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -390,7 +380,25 @@ mod tests {
     #[test]
     fn legacy_aliases_are_one_way() {
         assert_eq!(canonical_trigger("tiktok.chat"), Some("live.chat"));
-        assert_eq!(canonical_trigger("live.chat"), None);
-        assert!(is_live_trigger("live.subscription"));
+        let subscription = LivePayload::Subscription {
+            tier: None,
+            months: Some(2),
+            gifted: false,
+        };
+        assert_eq!(
+            canonical_trigger("tiktok.subscribe"),
+            Some(subscription.event_type())
+        );
+        assert_eq!(canonical_trigger("tiktok.question"), None);
+        assert!(!is_live_trigger("live.question"));
+        assert!(!is_live_trigger("live.subscribe"));
+        let mut destinations = std::collections::BTreeSet::new();
+        for &(native, active) in V1_TOPICS {
+            assert!(destinations.insert(active));
+            assert_eq!(canonical_trigger(native), Some(active));
+            assert_eq!(canonical_trigger(active), None);
+            assert!(is_live_trigger(active));
+            assert!(!is_live_trigger(native));
+        }
     }
 }
