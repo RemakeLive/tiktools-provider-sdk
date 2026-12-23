@@ -185,37 +185,35 @@ fn one() -> u64 {
     1
 }
 
-impl LivePayload {
-    pub fn event_type(&self) -> &'static str {
-        match self {
-            Self::Chat { .. } => "live.chat",
-            Self::Follow => "live.follow",
-            Self::Subscription { .. } => "live.subscription",
-            Self::Gift { .. } => "live.gift",
-            Self::Like { .. } => "live.like",
-            Self::Share { .. } => "live.share",
-            Self::Join => "live.join",
-            Self::RoomStats { .. } => "live.room_stats",
-            Self::Connected => "live.connected",
-            Self::Disconnected => "live.disconnected",
+// Generate the lookup table and exhaustive payload match together. Adding a
+// payload without its active topic must fail compilation.
+macro_rules! live_topics {
+    ($($variant:pat => ($native:literal, $active:literal)),+ $(,)?) => {
+        const V1_TOPICS: &[(&str, &str)] = &[$(($native, $active)),+];
+
+        impl LivePayload {
+            pub fn event_type(&self) -> &'static str {
+                match self {
+                    $($variant => $active),+
+                }
+            }
         }
-    }
+    };
 }
 
-/// Native import names and their active provider protocol v1 destinations.
-/// Question events have no v1 payload and must remain native until one is defined.
-const V1_TOPICS: &[(&str, &str)] = &[
-    ("tiktok.chat", "live.chat"),
-    ("tiktok.follow", "live.follow"),
-    ("tiktok.subscribe", "live.subscription"),
-    ("tiktok.gift", "live.gift"),
-    ("tiktok.like", "live.like"),
-    ("tiktok.share", "live.share"),
-    ("tiktok.join", "live.join"),
-    ("tiktok.room_stats", "live.room_stats"),
-    ("tiktok.connected", "live.connected"),
-    ("tiktok.disconnected", "live.disconnected"),
-];
+// Question events have no v1 payload and remain native.
+live_topics! {
+    LivePayload::Chat { .. } => ("tiktok.chat", "live.chat"),
+    LivePayload::Follow => ("tiktok.follow", "live.follow"),
+    LivePayload::Subscription { .. } => ("tiktok.subscribe", "live.subscription"),
+    LivePayload::Gift { .. } => ("tiktok.gift", "live.gift"),
+    LivePayload::Like { .. } => ("tiktok.like", "live.like"),
+    LivePayload::Share { .. } => ("tiktok.share", "live.share"),
+    LivePayload::Join => ("tiktok.join", "live.join"),
+    LivePayload::RoomStats { .. } => ("tiktok.room_stats", "live.room_stats"),
+    LivePayload::Connected => ("tiktok.connected", "live.connected"),
+    LivePayload::Disconnected => ("tiktok.disconnected", "live.disconnected"),
+}
 
 pub fn is_live_trigger(topic: &str) -> bool {
     V1_TOPICS.iter().any(|&(_, active)| active == topic)
