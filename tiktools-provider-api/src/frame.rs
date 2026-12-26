@@ -44,6 +44,12 @@ pub enum Request {
         stream: String,
         channel: String,
     },
+    /// Only sent to manifests that advertise an extended LIVE capability.
+    /// The protocol framing and original Subscribe request remain unchanged.
+    SubscribeV2 {
+        stream: String,
+        channel: String,
+    },
 }
 
 #[derive(Serialize, Deserialize)]

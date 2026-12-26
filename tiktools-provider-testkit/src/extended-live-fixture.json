@@ -1,0 +1,190 @@
+[
+  {
+    "kind": "emote_chat",
+    "data": {
+      "emotes": [
+        {
+          "id": "e1",
+          "shortcode": "fixture"
+        }
+      ]
+    }
+  },
+  {
+    "kind": "repost",
+    "data": {
+      "action": 4,
+      "followCount": 1,
+      "shareCount": 1
+    }
+  },
+  {
+    "kind": "social",
+    "data": {
+      "action": 1,
+      "followCount": 1,
+      "shareCount": 1
+    }
+  },
+  {
+    "kind": "envelope",
+    "data": {
+      "envelopeId": "fixture",
+      "envelopeIdc": "fixture",
+      "businessType": 1,
+      "display": 1,
+      "diamondCount": 1,
+      "peopleCount": 1,
+      "unpackAt": 1,
+      "sendUserName": "fixture",
+      "sendUserId": "fixture",
+      "createAt": "fixture",
+      "roomId": "fixture",
+      "followShowStatus": 1,
+      "skinId": 1,
+      "voteCount": 1,
+      "superFanCount": 1
+    }
+  },
+  {
+    "kind": "control",
+    "data": {
+      "action": 1,
+      "kind": "stream_paused",
+      "tips": "fixture",
+      "floatText": "fixture",
+      "floatStyle": 1,
+      "perceptionAudienceText": "fixture"
+    }
+  },
+  {
+    "kind": "question",
+    "data": {
+      "questionId": 1,
+      "content": "How does this fixture work?",
+      "answerStatus": 1,
+      "createTime": 1,
+      "createFrom": 1,
+      "answerFrom": 1
+    }
+  },
+  {
+    "kind": "room_pin",
+    "data": {
+      "action": 1,
+      "pinnedMethod": "fixture",
+      "pinTime": 1,
+      "displayDuration": 1,
+      "pinMsgId": 1,
+      "ecStreamerKey": "fixture"
+    }
+  },
+  {
+    "kind": "room_notice",
+    "data": {
+      "content": "fixture",
+      "source": 1,
+      "scene": "fixture",
+      "subScene": "fixture",
+      "isWelcome": false,
+      "supportLandscape": false,
+      "showDurationMs": 1,
+      "schema": "fixture",
+      "signature": "fixture",
+      "signatureVersion": "fixture"
+    }
+  },
+  {
+    "kind": "banner",
+    "data": {
+      "displayText": "fixture",
+      "describe": "fixture"
+    }
+  },
+  {
+    "kind": "goal_update",
+    "data": {
+      "contributorId": 1,
+      "contributorIdStr": "fixture",
+      "contributorDisplayId": "fixture",
+      "contributeCount": 1,
+      "contributeScore": 1,
+      "giftRepeatCount": 1,
+      "updateSource": 1,
+      "goalExtra": "fixture",
+      "goalId": 1,
+      "goalIdStr": "fixture",
+      "goalType": 1,
+      "goalStatus": 1,
+      "goalDescription": "fixture",
+      "indicatorKey": "fixture",
+      "indicatorOp": 1,
+      "statsTotalCoins": 18446744073709551615,
+      "statsTotalContributor": 1,
+      "subGoals": [
+        {
+          "subgoalType": 1,
+          "id": 1,
+          "idStr": "fixture",
+          "progress": 1,
+          "target": 1,
+          "giftName": "fixture",
+          "giftDiamondCount": 1,
+          "recommendedText": "fixture",
+          "recommendedHeader": "fixture"
+        }
+      ]
+    }
+  },
+  {
+    "kind": "link_mic",
+    "data": {
+      "messageType": 1,
+      "anchorLinkmicId": 1,
+      "anchorLinkmicIdStr": "fixture",
+      "userId": 1,
+      "fanTicket": 1,
+      "totalLinkmicFanTicket": 1,
+      "channelId": 1,
+      "layout": 1,
+      "vendor": 1,
+      "dimension": 1,
+      "theme": "fixture",
+      "inviteUid": 1,
+      "answer": 1,
+      "startTime": 1,
+      "startTimeMs": 1,
+      "duration": 1,
+      "matchType": 1,
+      "win": false,
+      "showPopup": false,
+      "prompts": "fixture",
+      "toUserId": 1,
+      "linkmicLayout": 1,
+      "fromUserId": 1,
+      "tips": "fixture",
+      "confluenceType": 1,
+      "fromRoomId": 1,
+      "inviteType": 1,
+      "subType": 1,
+      "rivalAnchorId": 1,
+      "rivalLinkmicId": 1,
+      "rivalLinkmicIdStr": "fixture",
+      "secInviteUid": 1,
+      "scene": 1,
+      "secApplyUid": 1,
+      "secFromUserId": "fixture",
+      "secToUserId": "fixture",
+      "replyType": 1,
+      "replyPrompts": "fixture",
+      "fanTicketIconType": 1,
+      "linkedUsers": [
+        {
+          "id": "guest",
+          "handle": "guest",
+          "displayName": "Fixture guest"
+        }
+      ]
+    }
+  }
+]

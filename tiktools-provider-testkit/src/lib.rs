@@ -95,3 +95,9 @@ async fn bounded<T>(
         )
     })?
 }
+
+/// Fictional observations for exercising every extended LIVE payload.
+pub fn extended_live_payloads() -> Vec<tiktools_provider_api::live::LivePayload> {
+    serde_json::from_str(include_str!("extended-live-fixture.json"))
+        .expect("extended LIVE fixtures must match the SDK payload schema")
+}

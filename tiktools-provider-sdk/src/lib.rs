@@ -7,12 +7,23 @@ use tokio::io::{stdin, stdout, AsyncRead, AsyncWrite, Stdout};
 
 pub struct Session {
     output: Stdout,
+    ingest_ceiling: u32,
 }
 impl Session {
     pub async fn accept(id: &str) -> io::Result<(Self, Request)> {
-        let mut session = Self { output: stdout() };
-        let request = accept_request(id, &mut stdin(), &mut session.output).await?;
-        Ok((session, request))
+        let mut output = stdout();
+        let request = accept_request(id, &mut stdin(), &mut output).await?;
+        let ingest_ceiling = match &request {
+            Request::SubscribeV2 { .. } => api::live::EXTENDED_SCHEMA_VERSION,
+            _ => api::live::SCHEMA_VERSION,
+        };
+        Ok((
+            Self {
+                output,
+                ingest_ceiling,
+            },
+            request,
+        ))
     }
     /// Wait for the host to close the request pipe. Call after accepting
     /// a stream, alongside the event loop. Protocol v1 has one request.
@@ -21,6 +32,14 @@ impl Session {
         let _ = stdin().read_u8().await;
     }
     pub async fn send(&mut self, frame: Frame) -> io::Result<()> {
+        if let Frame::Ingest { batch } = &frame {
+            if !batch.schema_is_supported(self.ingest_ceiling) {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidInput,
+                    "LIVE batch exceeds the subscription schema",
+                ));
+            }
+        }
         api::frame::write(&mut self.output, &frame).await
     }
     pub async fn ingest(
@@ -97,7 +116,7 @@ impl Session {
 
 fn validated_subscription(request: Request) -> Result<(String, String), api::ProviderError> {
     match request {
-        Request::Subscribe { stream, channel }
+        Request::Subscribe { stream, channel } | Request::SubscribeV2 { stream, channel }
             if valid_stream(&stream)
                 && !channel.is_empty()
                 && channel.len() <= 256
