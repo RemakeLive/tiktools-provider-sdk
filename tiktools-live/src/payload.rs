@@ -6,7 +6,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[serde(rename_all = "camelCase")]
 #[schemars(rename = "ChatAutomationEmote")]
 pub struct LiveEmote {
     pub id: String,
@@ -116,7 +116,7 @@ pub struct BannerData {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[serde(rename_all = "camelCase")]
 #[schemars(rename = "GoalSubGoalAutomationData")]
 pub struct GoalSubGoalData {
     pub subgoal_type: i32,
@@ -131,7 +131,7 @@ pub struct GoalSubGoalData {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[serde(rename_all = "camelCase")]
 #[schemars(rename = "GoalPinInfoAutomationData")]
 pub struct GoalPinInfo {
     pub pin: bool,
