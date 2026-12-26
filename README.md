@@ -13,3 +13,19 @@ Depend on `tiktools-provider-sdk` from this Git repository, pinned to a commit, 
 See [Twitch](https://github.com/RemakeLive/tiktools-provider-twitch) for subscriptions and [TikTok](https://github.com/RemakeLive/tiktools-provider-tiktok) for connection and discovery commands. Providers may implement different capabilities using the same protocol.
 
 Run `cargo test --workspace --locked`. Test local packages with `tiktools provider link <directory>` using a directory containing provider.json and the compiled binary.
+
+### Extended LIVE observations
+
+Framing protocol 1 supports two ingest schemas. Hosts send the original
+`subscribe` request to v1 providers. A manifest with an extended capability
+opts into `subscribeV2`, which permits ingest batches with `schemaVersion: 2`.
+The SDK rejects newer batches on a v1 request and keeps the v1 JSON shape
+when all extended capability flags are off.
+
+The extended manifest capabilities are `live.emoteChat`, `live.reposts`,
+`live.social`, `live.envelopes`, `live.control`, `live.questions`,
+`live.roomPins`, `live.roomNotices`, `live.banners`, `live.goalUpdates` and
+`live.linkMic`. Advertise and enable a capability only when the source
+provides the corresponding observations and payload data. Give these
+observations stable source IDs so reconnect retries can be recognized.
+Provider identity and observation metadata belong to the host envelope.

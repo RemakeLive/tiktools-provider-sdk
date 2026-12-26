@@ -10,7 +10,10 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use sha2::Digest;
 
+/// Original ingest schema. Its wire shape and legacy subscription stay stable.
 pub const SCHEMA_VERSION: u32 = 1;
+/// The eleven opt-in payload and capability additions.
+pub const EXTENDED_SCHEMA_VERSION: u32 = 2;
 /// Plugin-owned transport event consumed by the host ingestion boundary.
 /// It is deliberately outside the reserved `live.` namespace; only plugins
 /// with the `live.ingest` capability have it interpreted as ingestion.
@@ -19,32 +22,14 @@ pub const MAX_BATCH_MESSAGES: usize = 96;
 pub const MAX_STREAM_CHARS: usize = 64;
 pub const MAX_EVENT_TYPE_CHARS: usize = 32;
 
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct Capabilities {
-    #[serde(default)]
-    pub chat: bool,
-    #[serde(default)]
-    pub follows: bool,
-    #[serde(default)]
-    pub subscriptions: bool,
-    #[serde(default)]
-    pub gifts: bool,
-    #[serde(default)]
-    pub likes: bool,
-    #[serde(default)]
-    pub shares: bool,
-    #[serde(default)]
-    pub joins: bool,
-    #[serde(default)]
-    pub room_stats: bool,
-    #[serde(default)]
-    pub discovery: bool,
-    #[serde(default)]
-    pub send_chat: bool,
-    #[serde(default)]
-    pub moderation: bool,
-}
+mod capabilities;
+pub use capabilities::{extended_manifest, Capabilities};
+
+pub mod payload;
+use payload::{
+    BannerData, ControlData, EmoteChatData, EnvelopeData, GoalUpdateData, LinkMicData,
+    QuestionData, RoomNoticeData, RoomPinData, SocialData,
+};
 
 /// Provider channel identity supplied by a plugin. The host adds the trusted
 /// platform owner before storing or publishing it.
@@ -179,50 +164,99 @@ pub enum LivePayload {
     },
     Connected,
     Disconnected,
+    EmoteChat {
+        data: EmoteChatData,
+    },
+    Repost {
+        data: SocialData,
+    },
+    Social {
+        data: SocialData,
+    },
+    Envelope {
+        data: Box<EnvelopeData>,
+    },
+    Control {
+        data: ControlData,
+    },
+    Question {
+        data: QuestionData,
+    },
+    RoomPin {
+        data: RoomPinData,
+    },
+    RoomNotice {
+        data: Box<RoomNoticeData>,
+    },
+    Banner {
+        data: BannerData,
+    },
+    GoalUpdate {
+        data: Box<GoalUpdateData>,
+    },
+    LinkMic {
+        data: Box<LinkMicData>,
+    },
 }
 
 fn one() -> u64 {
     1
 }
 
-// Generate the lookup table and exhaustive payload match together. Adding a
-// payload without its active topic must fail compilation.
+// One exhaustive list keeps topic aliases, payload versions and session caps
+// consistent. Catalog membership never grants platform authority.
 macro_rules! live_topics {
-    ($($variant:pat => ($native:literal, $active:literal)),+ $(,)?) => {
-        const V1_TOPICS: &[(&str, &str)] = &[$(($native, $active)),+];
+    ($($variant:pat => ($native:literal, $active:literal, $version:ident $(, $capability:ident)?)),+ $(,)?) => {
+        const TOPICS: &[(&str, &str)] = &[$(($native, $active)),+];
 
         impl LivePayload {
             pub fn event_type(&self) -> &'static str {
-                match self {
-                    $($variant => $active),+
-                }
+                match self { $($variant => $active),+ }
+            }
+
+            pub fn schema_version(&self) -> u32 {
+                match self { $($variant => $version),+ }
+            }
+
+            pub fn permitted_by(&self, capabilities: &Capabilities) -> bool {
+                match self { $($variant => true $(&& capabilities.$capability)?),+ }
             }
         }
     };
 }
 
-// Question events have no v1 payload and remain native.
 live_topics! {
-    LivePayload::Chat { .. } => ("tiktok.chat", "live.chat"),
-    LivePayload::Follow => ("tiktok.follow", "live.follow"),
-    LivePayload::Subscription { .. } => ("tiktok.subscribe", "live.subscription"),
-    LivePayload::Gift { .. } => ("tiktok.gift", "live.gift"),
-    LivePayload::Like { .. } => ("tiktok.like", "live.like"),
-    LivePayload::Share { .. } => ("tiktok.share", "live.share"),
-    LivePayload::Join => ("tiktok.join", "live.join"),
-    LivePayload::RoomStats { .. } => ("tiktok.room_stats", "live.room_stats"),
-    LivePayload::Connected => ("tiktok.connected", "live.connected"),
-    LivePayload::Disconnected => ("tiktok.disconnected", "live.disconnected"),
+    LivePayload::Chat { .. } => ("tiktok.chat", "live.chat", SCHEMA_VERSION, chat),
+    LivePayload::Follow => ("tiktok.follow", "live.follow", SCHEMA_VERSION, follows),
+    LivePayload::Subscription { .. } => ("tiktok.subscribe", "live.subscription", SCHEMA_VERSION, subscriptions),
+    LivePayload::Gift { .. } => ("tiktok.gift", "live.gift", SCHEMA_VERSION, gifts),
+    LivePayload::Like { .. } => ("tiktok.like", "live.like", SCHEMA_VERSION, likes),
+    LivePayload::Share { .. } => ("tiktok.share", "live.share", SCHEMA_VERSION, shares),
+    LivePayload::Join => ("tiktok.join", "live.join", SCHEMA_VERSION, joins),
+    LivePayload::RoomStats { .. } => ("tiktok.room_stats", "live.room_stats", SCHEMA_VERSION, room_stats),
+    LivePayload::Connected => ("tiktok.connected", "live.connected", SCHEMA_VERSION),
+    LivePayload::Disconnected => ("tiktok.disconnected", "live.disconnected", SCHEMA_VERSION),
+    LivePayload::EmoteChat { .. } => ("tiktok.emote_chat", "live.emote_chat", EXTENDED_SCHEMA_VERSION, emote_chat),
+    LivePayload::Repost { .. } => ("tiktok.repost", "live.repost", EXTENDED_SCHEMA_VERSION, reposts),
+    LivePayload::Social { .. } => ("tiktok.social", "live.social", EXTENDED_SCHEMA_VERSION, social),
+    LivePayload::Envelope { .. } => ("tiktok.envelope", "live.envelope", EXTENDED_SCHEMA_VERSION, envelopes),
+    LivePayload::Control { .. } => ("tiktok.control", "live.control", EXTENDED_SCHEMA_VERSION, control),
+    LivePayload::Question { .. } => ("tiktok.question", "live.question", EXTENDED_SCHEMA_VERSION, questions),
+    LivePayload::RoomPin { .. } => ("tiktok.room_pin", "live.room_pin", EXTENDED_SCHEMA_VERSION, room_pins),
+    LivePayload::RoomNotice { .. } => ("tiktok.room_notice", "live.room_notice", EXTENDED_SCHEMA_VERSION, room_notices),
+    LivePayload::Banner { .. } => ("tiktok.banner", "live.banner", EXTENDED_SCHEMA_VERSION, banners),
+    LivePayload::GoalUpdate { .. } => ("tiktok.goal_update", "live.goal_update", EXTENDED_SCHEMA_VERSION, goal_updates),
+    LivePayload::LinkMic { .. } => ("tiktok.link_mic", "live.link_mic", EXTENDED_SCHEMA_VERSION, link_mic),
 }
 
 pub fn is_live_trigger(topic: &str) -> bool {
-    V1_TOPICS.iter().any(|&(_, active)| active == topic)
+    TOPICS.iter().any(|&(_, active)| active == topic)
 }
 
-/// Project a native name only when a corresponding v1 payload exists.
+/// Project a legacy name only when a corresponding typed payload exists.
 /// This does not establish origin or grant native permissions.
 pub fn canonical_trigger(topic: &str) -> Option<&'static str> {
-    V1_TOPICS
+    TOPICS
         .iter()
         .find_map(|&(native, active)| (native == topic).then_some(active))
 }
@@ -328,6 +362,16 @@ pub enum PlatformIngestMessage {
     },
 }
 
+impl PlatformIngestMessage {
+    fn schema_version(&self) -> u32 {
+        match self {
+            Self::SessionStart { capabilities, .. } => capabilities.schema_version(),
+            Self::Event { event, .. } => event.payload.schema_version(),
+            _ => SCHEMA_VERSION,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct LiveIngestBatch {
@@ -338,9 +382,26 @@ pub struct LiveIngestBatch {
 impl LiveIngestBatch {
     pub fn new(messages: Vec<PlatformIngestMessage>) -> Self {
         Self {
-            schema_version: SCHEMA_VERSION,
+            schema_version: messages
+                .iter()
+                .map(PlatformIngestMessage::schema_version)
+                .max()
+                .unwrap_or(SCHEMA_VERSION),
             messages,
         }
+    }
+
+    /// Reject unknown versions and payloads newer than the declared batch or
+    /// the ceiling the host selected for this subscription.
+    pub fn schema_is_supported(&self, ceiling: u32) -> bool {
+        matches!(
+            self.schema_version,
+            SCHEMA_VERSION | EXTENDED_SCHEMA_VERSION
+        ) && self.schema_version <= ceiling
+            && self
+                .messages
+                .iter()
+                .all(|message| message.schema_version() <= self.schema_version)
     }
 }
 
@@ -389,11 +450,11 @@ mod tests {
             canonical_trigger("tiktok.subscribe"),
             Some(subscription.event_type())
         );
-        assert_eq!(canonical_trigger("tiktok.question"), None);
-        assert!(!is_live_trigger("live.question"));
+        assert_eq!(canonical_trigger("tiktok.question"), Some("live.question"));
+        assert!(is_live_trigger("live.question"));
         assert!(!is_live_trigger("live.subscribe"));
         let mut destinations = std::collections::BTreeSet::new();
-        for &(native, active) in V1_TOPICS {
+        for &(native, active) in TOPICS {
             assert!(destinations.insert(active));
             assert_eq!(canonical_trigger(native), Some(active));
             assert_eq!(canonical_trigger(active), None);
